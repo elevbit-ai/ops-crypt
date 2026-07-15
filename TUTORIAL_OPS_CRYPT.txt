@@ -1,0 +1,82 @@
+================================================================================
+  TUTORIAL OpS Crypt 1.0 — Carteiras HD Multi-Rede (REAL)
+  Joaquim Pedro de Morais Filho | USAcomment.com
+================================================================================
+
+O QUE E
+-------
+OpS Crypt e gerenciador REAL de carteiras cripto (nao simulado):
+  - Ethereum (mainnet)
+  - BNB Smart Chain / BNB (mainnet)
+  - Bitcoin (mainnet via Blockstream API)
+
+Usa BIP39 (mnemonic) + BIP44 (derivacao HD). Ate 1000 carteiras por seed.
+
+IMPORTANTE LEGAL
+----------------
+Voce e responsavel por cumprir leis AML/KYC do seu pais.
+OpS Crypt NAO e mixer nem ferramenta de ocultacao de fundos.
+Automacao disponivel: tesouraria ABASTECE carteiras operacionais (envio unidirecional
+da carteira mestre para as demais), com transacoes reais on-chain e taxas de gas.
+
+REQUISITOS
+----------
+  - Windows 10/11 com internet
+  - Saldo real na carteira tesouraria para gas + abastecimento
+  - RPC publicos (inclusos) ou configure os seus em networks.py
+
+INSTALACAO
+----------
+  1. Execute OpS Crypt.exe (ou instale via pacote ZIP)
+  2. Aba Cofre HD: Gerar Mnemonic (24 palavras recomendado)
+  3. Defina quantidade (1-1000) e indice da tesouraria (geralmente 0)
+  4. Clique Derivar Carteiras
+  5. Defina senha e Salvar Cofre (criptografia local em %LOCALAPPDATA%\OpS-Crypt\)
+
+PRIMEIRO USO — FUNDING
+-----------------------
+  1. Copie o endereco da carteira TESOURARIA (aba Carteiras)
+  2. Envie ETH/BNB/BTC de exchange ou outra carteira para a tesouraria
+  3. Aba Saldos Reais > Atualizar Saldos (consulta blockchain real)
+
+ABASTECIMENTO AUTOMATICO
+------------------------
+  Modelo hub-and-spoke LEGITIMO:
+    - Carteira 0 = TESOURARIA (fonte de gas e fundos)
+    - Carteiras 1..N = OPERACIONAIS
+
+  1. Aba Automacao: configure saldo minimo e valor de abastecimento
+  2. Iniciar Automacao — verifica a cada X segundos
+  3. Se operacional < minimo, tesouraria envia valor configurado (ETH ou BNB)
+
+  Transacoes sao REAIS — hash TX aparece no log.
+
+ENVIO MANUAL
+------------
+  Aba Tesouraria > Envio manual: indice, rede, destino, quantidade.
+
+EXPORTAR CARTEIRAS
+------------------
+  - Enderecos apenas (JSON) — seguro para backup de enderecos
+  - Com chaves privadas (JSON) — EXIGE senha do cofre; mantenha offline
+
+REDES E TECNOLOGIA
+------------------
+  ETH/BSC: web3.py + eth-account (EVM mainnet)
+  BTC: pycoin BIP32 + Blockstream API (somente leitura de saldo na v1.0)
+  Envio BTC automatico: use v1.1 ou carteira dedicada
+
+SEGURANCA
+---------
+  - Nunca compartilhe mnemonic ou export com chaves
+  - Faca backup da senha do cofre
+  - Teste com poucas carteiras e valores pequenos primeiro
+
+PUBLICACAO
+----------
+  Pacote: OpS_Crypt_1.0_Completo.zip
+  LAN: http://192.168.1.2:8080/ops-suite/
+
+================================================================================
+  OpS Crypt — Dados reais on-chain. Sem simulacao.
+================================================================================

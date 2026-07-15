@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpS Crypt 1.0</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="OpS">
+      <div>
+        <h1>OpS Crypt 1.3.0</h1>
+        <span>Joaquim Pedro de Morais Filho · USAcomment.com</span>
+      </div>
+    </div>
+    <div class="muted">
+      Cofre: <span id="status-vault">—</span> · Carteiras: <span id="status-count">0</span> · Auto: <span id="auto-status">PARADO</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="nav">
+      <button class="active" data-view="view-vault" onclick="showView('view-vault')">🔐 Cofre HD</button>
+      <button data-view="view-wallets" onclick="showView('view-wallets')">👛 Carteiras</button>
+      <button data-view="view-balances" onclick="showView('view-balances')">💰 Saldos Reais</button>
+      <button data-view="view-treasury" onclick="showView('view-treasury')">🏦 Tesouraria</button>
+      <button data-view="view-auto" onclick="showView('view-auto')">⚡ Automacao</button>
+      <button data-view="view-export" onclick="showView('view-export')">⬇ Exportar</button>
+    </nav>
+
+    <main class="main">
+      <div class="warn">
+        <b>MAINNET REAL</b> — Transacoes usam Ethereum, BNB Smart Chain e Bitcoin reais.
+        Taxas de gas sao cobradas. Voce e responsavel por compliance legal e seguranca das chaves.
+        OpS Crypt <b>nao</b> varre fundos automaticamente para ocultar origem — apenas abastece carteiras operacionais a partir da tesouraria configurada por voce.
+      </div>
+
+      <section id="view-vault" class="view active">
+        <div class="card">
+          <h2>Cofre BIP39 (24 palavras)</h2>
+          <p class="muted">Gere ou importe mnemonic. Derive quantidade ilimitada de carteiras HD (ETH/BSC compartilham endereco EVM; BTC path separado).</p>
+          <div class="grid3" style="margin-top:12px">
+            <div>
+              <label>Palavras</label>
+              <select id="mnemonic-words"><option value="12">12</option><option value="24" selected>24</option></select>
+            </div>
+            <div>
+              <label>Quantidade de carteiras (ilimitado)</label>
+              <input type="number" id="wallet-count" value="10" min="1">
+            </div>
+            <div>
+              <label>Indice tesouraria inicial (0-based)</label>
+              <input type="number" id="treasury-index" value="0" min="0">
+            </div>
+          </div>
+          <textarea id="mnemonic-input" placeholder="Mnemonic BIP39 (guarde em local seguro)"></textarea>
+          <button class="btn" onclick="genMnemonic()">Gerar Mnemonic</button>
+          <button class="btn" onclick="deriveWallets()">Derivar Carteiras</button>
+        </div>
+        <div class="card">
+          <h2>Senha do cofre local</h2>
+          <input type="password" id="vault-password" placeholder="Minimo 8 caracteres">
+          <button class="btn" onclick="saveVault()">Salvar Cofre</button>
+          <button class="btn btn-sec" onclick="unlockVault()">Desbloquear</button>
+        </div>
+        <div class="card">
+          <h2>Importar pacote JS de chaves (criptografado)</h2>
+          <p class="muted">Carregue um arquivo <code>ops_crypt_keys.js</code>. As chaves so ficam liberadas para transacao apos informar a senha usada na exportacao.</p>
+          <input type="file" id="keys-js-file" accept=".js,.txt">
+          <input type="password" id="keys-js-password" placeholder="Senha do pacote JS" style="margin-top:8px">
+          <button class="btn" onclick="importKeysJs()">Importar JS e Liberar Chaves</button>
+        </div>
+      </section>
+
+      <section id="view-wallets" class="view">
+        <div class="card">
+          <h2>Tesouraria — chaves privadas</h2>
+          <div id="treasury-keys" class="muted">Derive ou desbloqueie o cofre para ver chaves da tesouraria.</div>
+        </div>
+        <div class="card">
+          <h2>Todas as carteiras (com chave privada)</h2>
+          <p class="muted">Marque as carteiras para coleta em massa. Use os botoes abaixo para selecionar todas ou apenas operacionais.</p>
+          <button class="btn btn-sec" onclick="selectAllWallets(true)">Selecionar Todas</button>
+          <button class="btn btn-sec" onclick="selectOperationalWallets()">Selecionar Operacionais</button>
+          <button class="btn btn-sec" onclick="selectAllWallets(false)">Limpar Selecao</button>
+          <div class="table-wrap">
+            <table id="wallet-table">
+              <thead><tr><th><input type="checkbox" id="wallet-select-all" onchange="toggleSelectAll(this.checked)"></th><th>#</th><th>Papel</th><th>Endereco EVM</th><th>Priv EVM</th><th>BTC</th><th>WIF</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-balances" class="view">
+        <div class="card">
+          <h2>Saldos on-chain (RPC publico)</h2>
+          <button class="btn" onclick="refreshBalances()">Atualizar Saldos</button>
+          <div class="table-wrap">
+            <table id="balance-table">
+              <thead><tr><th>#</th><th>Papel</th><th>ETH</th><th>BNB</th><th>BTC</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-treasury" class="view">
+        <div class="card">
+          <h2>Configurar tesouraria para recebimento em massa</h2>
+          <p class="muted">Troque o indice da tesouraria HD ou defina um endereco externo (0x...) para receber todas as coletas.</p>
+          <div class="grid2">
+            <div>
+              <label>Novo indice tesouraria (entre carteiras derivadas)</label>
+              <input type="number" id="treasury-set-index" value="0" min="0">
+            </div>
+            <div>
+              <label>Ou endereco externo EVM (0x...)</label>
+              <input id="treasury-external" placeholder="0x... recebimento ETH/BNB em massa">
+            </div>
+            <div>
+              <label>Ou endereco externo Bitcoin (bc1... / 1... / 3...)</label>
+              <input id="treasury-btc-external" placeholder="Endereco BTC para coleta em massa">
+            </div>
+          </div>
+          <button class="btn" onclick="applyTreasuryIndex()">Aplicar Indice Tesouraria</button>
+          <button class="btn btn-sec" onclick="applyTreasuryExternal()">Aplicar Endereco EVM Externo</button>
+          <button class="btn btn-sec" onclick="applyTreasuryBtcExternal()">Aplicar Endereco BTC Externo</button>
+          <button class="btn btn-sec" onclick="clearTreasuryExternal()">Usar Tesouraria HD (limpar externos)</button>
+          <p class="muted" style="margin-top:10px">Destino EVM: <span id="collect-dest">—</span> · Destino BTC: <span id="collect-dest-btc">—</span></p>
+        </div>
+        <div class="card">
+          <h2>Coletar carteiras selecionadas → tesouraria</h2>
+          <p class="muted">Envia fundos de todas as carteiras marcadas na aba Carteiras para a tesouraria configurada acima.</p>
+          <div class="grid2">
+            <div><label>Rede</label><select id="collect-treasury-network"><option value="bsc">BNB Smart Chain</option><option value="ethereum">Ethereum</option><option value="bitcoin">Bitcoin</option></select></div>
+            <div><label>Modo</label><select id="collect-treasury-mode"><option value="native">Nativo (ETH/BNB)</option><option value="token">Token ERC-20</option></select></div>
+            <div style="grid-column:1/-1"><label>Contrato token (se modo token)</label><input id="collect-treasury-contract" placeholder="0x..."></div>
+          </div>
+          <button class="btn" onclick="collectSelectedToTreasury(false)">Coletar Selecionadas para Tesouraria</button>
+          <button class="btn btn-sec" onclick="collectSelectedToTreasury(true)">Coletar TODAS Operacionais para Tesouraria</button>
+        </div>
+        <div class="card">
+          <h2>Abastecimento nativo — tesouraria → operacionais</h2>
+          <p class="muted">Usa chave privada da tesouraria. Retorna a chave no log apos operacao.</p>
+          <button class="btn" onclick="fundWorkers('ethereum')">Abastecer ETH</button>
+          <button class="btn" onclick="fundWorkers('bsc')">Abastecer BNB</button>
+          <button class="btn" onclick="fundWorkers('bitcoin')">Abastecer BTC</button>
+        </div>
+        <div class="card">
+          <h2>Distribuir TOKEN (todas operacionais)</h2>
+          <div class="grid2">
+            <div><label>Rede</label><select id="token-network"><option value="bsc">BNB Smart Chain</option><option value="ethereum">Ethereum</option></select></div>
+            <div><label>Max carteiras</label><input id="token-max" type="number" value="200" min="1"></div>
+            <div style="grid-column:1/-1"><label>Contrato ERC-20 / BEP-20</label><input id="token-contract" placeholder="0x..."></div>
+            <div><label>Quantidade por carteira</label><input id="token-amount" value="1"></div>
+          </div>
+          <button class="btn" onclick="distributeTokens()">Distribuir Token da Tesouraria</button>
+        </div>
+        <div class="card">
+          <h2>Coletar / retirar para outra chave</h2>
+          <p class="muted">Coleta por intervalo de indices para qualquer endereco — ou use a secao acima para enviar a tesouraria.</p>
+          <div class="grid2">
+            <div><label>Rede</label><select id="collect-network"><option value="bsc">BNB Smart Chain</option><option value="ethereum">Ethereum</option><option value="bitcoin">Bitcoin</option></select></div>
+            <div><label>Modo</label><select id="collect-mode"><option value="native">Nativo (ETH/BNB)</option><option value="token">Token ERC-20</option></select></div>
+            <div><label>Indice inicial</label><input id="collect-from" type="number" value="1" min="0"></div>
+            <div><label>Indice final</label><input id="collect-to-idx" type="number" value="199" min="0"></div>
+            <div style="grid-column:1/-1"><label>Destino (qualquer chave 0x...)</label><input id="collect-to" placeholder="0x... outra carteira sua"></div>
+            <div style="grid-column:1/-1"><label>Contrato token (se modo token)</label><input id="collect-contract" placeholder="0x..."></div>
+          </div>
+          <button class="btn" onclick="collectWallets()">Coletar para Destino</button>
+        </div>
+        <div class="card">
+          <h2>Envio manual</h2>
+          <div class="grid2">
+            <div><label>Indice origem</label><input id="send-from" type="number" value="0"></div>
+            <div><label>Rede</label><select id="send-network"><option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option><option value="bitcoin">Bitcoin</option></select></div>
+            <div><label>Destino</label><input id="send-to" placeholder="0x..."></div>
+            <div><label>Quantidade (nativo)</label><input id="send-amount" placeholder="0.001"></div>
+          </div>
+          <button class="btn" onclick="sendManual()">Enviar On-Chain</button>
+        </div>
+        <div class="card"><h2>Log</h2><div class="log" id="treasury-log">—</div></div>
+      </section>
+
+      <section id="view-auto" class="view">
+        <div class="card">
+          <h2>Automacao — gas + tokens</h2>
+          <div class="grid2">
+            <div><label>Intervalo (segundos)</label><input id="auto-interval" type="number" value="300"></div>
+            <div><label>Min ETH</label><input id="min-eth" value="0.001"></div>
+            <div><label>Min BNB</label><input id="min-bnb" value="0.001"></div>
+            <div><label>Fundar ETH</label><input id="fund-eth" value="0.002"></div>
+            <div><label>Fundar BNB</label><input id="fund-bnb" value="0.002"></div>
+          </div>
+          <h2 style="margin-top:14px;font-size:0.95rem">Distribuicao automatica de token</h2>
+          <label><input type="checkbox" id="token-auto-enabled"> Ativar distribuicao de token no ciclo</label>
+          <div class="grid2" style="margin-top:8px">
+            <div><label>Rede token</label><select id="token-network-auto"><option value="bsc">BSC</option><option value="ethereum">ETH</option></select></div>
+            <div><label>Max carteiras</label><input id="token-max-auto" type="number" value="200" min="1"></div>
+            <div style="grid-column:1/-1"><label>Contrato</label><input id="token-contract-auto" placeholder="0x..."></div>
+            <div><label>Qtd por carteira</label><input id="token-amount-auto" value="1"></div>
+          </div>
+          <button class="btn" onclick="startAuto()">Iniciar Automacao</button>
+          <button class="btn btn-danger" onclick="stopAuto()">Parar</button>
+        </div>
+      </section>
+
+      <section id="view-export" class="view">
+        <div class="card">
+          <h2>Download de carteiras</h2>
+          <button class="btn" onclick="exportWalletsToFolder(false)">Exportar Enderecos → Pasta</button>
+          <button class="btn btn-sec" onclick="exportWalletsToFolder(true)">Exportar Chaves Completas → Pasta</button>
+          <button class="btn" onclick="exportKeysJsToFolder()">Exportar JS Criptografado → Pasta</button>
+          <p class="muted" style="margin-top:10px">Exportacao grava arquivos reais na pasta escolhida (JSON + resumo TXT). JS criptografado exige senha para liberar transacoes.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="load-overlay" class="load-overlay hidden">
+    <div class="load-panel">
+      <h3 id="load-title">Processando...</h3>
+      <div class="load-bar"><div id="load-bar-fill" class="load-bar-fill"></div></div>
+      <p id="load-percent" class="load-percent">0%</p>
+      <p id="load-step" class="load-step">—</p>
+      <p id="load-detail" class="load-detail">—</p>
+      <div id="load-logs" class="load-logs"></div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
